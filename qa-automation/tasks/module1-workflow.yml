@@ -234,12 +234,13 @@
     that:
       - _litellm_endpoint | length > 0
       - _litellm_key | length > 0
+    fail_msg: Provide a LiteLLM endpoint or base URL and virtual key via extra vars or Showroom user data.
 
 - name: "LiteLLM check [Module 1]: real inference and read-only tool calling"
   ansible.builtin.include_tasks: litellm-check.yml
   vars:
     litellm_check_module: Module 1
-    litellm_check_model: "{{ e2e_module1_litellm_model | default('qwen3-235b') }}"
+    litellm_check_model: "{{ e2e_module1_litellm_model | default('qwen3-235b-a22b') }}"
 
 - name: "LiteLLM check [Module 1]: coding-assistant inference"
   ansible.builtin.uri:
@@ -248,7 +249,7 @@
     headers: {Authorization: "Bearer {{ _litellm_key }}"}
     body_format: json
     body:
-      model: "{{ e2e_module1_litellm_model | default('qwen3-235b') }}"
+      model: "{{ e2e_module1_litellm_model | default('qwen3-235b-a22b') }}"
       messages:
         - role: user
           content: Replace System.out.println, empty catch blocks and field injection in a Quarkus REST resource with proper logging and constructor injection.
@@ -261,7 +262,7 @@
   ansible.builtin.include_tasks: litellm-report-calls.yml
   vars:
     litellm_check_module: Module 1
-    litellm_check_model: "{{ e2e_module1_litellm_model | default('qwen3-235b') }}"
+    litellm_check_model: "{{ e2e_module1_litellm_model | default('qwen3-235b-a22b') }}"
     litellm_check_calls: "{{ [_m1_ai] }}"
 
 # Use the documented manual fallback after exercising AI. A deterministic

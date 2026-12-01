@@ -11,7 +11,7 @@
     _tenant_user: "{{ tenant_user | default(user | default(_qa_user_data.user | default(''))) }}"
     _ingress_domain: "{{ openshift_cluster_ingress_domain | default(_qa_user_data.openshift_cluster_ingress_domain | default('')) }}"
     _tenant_password: "{{ password | default(_qa_user_data.password | default('')) }}"
-    _litellm_endpoint: "{{ litellm_api_endpoint | default(_qa_user_data.litellm_api_endpoint | default('')) }}"
+    _litellm_endpoint: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/templates/litellm-endpoint.j2', template_vars={'litellm_user_data': _qa_user_data}) | trim }}"
     _litellm_key: "{{ litellm_virtual_key | default(_qa_user_data.litellm_virtual_key | default('')) }}"
     _k8s_api_key: "{{ ocp_api_token | default('') }}"
     _k8s_validate_certs: "{{ qa_validate_certs | default(false) | bool }}"

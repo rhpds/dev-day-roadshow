@@ -1,0 +1,5 @@
+{# Prefer explicit runner inputs; Showroom publishes the OpenAI-compatible base URL. -#}
+{{ (litellm_api_endpoint | default(litellm_api_base_url | default(
+    litellm_user_data.litellm_api_endpoint | default(
+    litellm_user_data.litellm_api_base_url | default('', true), true), true), true))
+    | trim | regex_replace('/+$', '') -}}

@@ -1,0 +1,34 @@
+---
+- name: Exercise LiteLLM endpoint resolution
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Check the production resolver keeps usable OpenAI base URLs
+      ansible.builtin.assert:
+        that:
+          - resolved_endpoint == endpoint_case.expected
+        fail_msg: "Expected {{ endpoint_case.expected | to_json }}, got {{ resolved_endpoint | to_json }}"
+      vars:
+        litellm_api_endpoint: "{{ endpoint_case.endpoint | default('') }}"
+        litellm_api_base_url: "{{ endpoint_case.base_url | default('') }}"
+        resolved_endpoint: >-
+          {{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/litellm-endpoint.j2',
+                    template_vars={'litellm_user_data': endpoint_case.user_data | default({})}) | trim }}
+      loop:
+        - user_data: {litellm_api_base_url: 'https://showroom.example/v1/'}
+          expected: https://showroom.example/v1
+        - user_data: {litellm_api_endpoint: 'https://legacy.example/v1', litellm_api_base_url: 'https://showroom.example/v1'}
+          expected: https://legacy.example/v1
+        - endpoint: https://override.example/v1/
+          base_url: https://extra.example/v1
+          user_data: {litellm_api_base_url: 'https://showroom.example/v1'}
+          expected: https://override.example/v1
+        - base_url: https://extra.example/v1/
+          user_data: {litellm_api_endpoint: 'https://legacy.example/v1'}
+          expected: https://extra.example/v1
+        - user_data: {litellm_api_endpoint: '', litellm_api_base_url: 'https://showroom.example/v1'}
+          expected: https://showroom.example/v1
+        - expected: ''
+      loop_control:
+        loop_var: endpoint_case
