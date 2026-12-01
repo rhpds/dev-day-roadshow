@@ -17,11 +17,47 @@
 #   ansible-playbook qa-automation/e2e-module-01.yml -e "..."
 # =============================================================================
 
-- name: "E2E — Start the Showroom stream keepalive"
+- name: "E2E — Prepare the full workshop run"
   hosts: localhost
   connection: local
   gather_facts: false
+  any_errors_fatal: true
   tasks:
+    - name: Reject incomplete or deprovisioning tenants before Module 1 changes anything
+      block:
+        - name: Load shared tenant authentication
+          ansible.builtin.include_tasks: tasks/auth.yml
+
+        - name: Read the namespaces required by the full E2E suite
+          kubernetes.core.k8s_info:
+            api_version: v1
+            kind: Namespace
+            name: "{{ _tenant_user }}-{{ item }}"
+            host: "{{ _k8s_host }}"
+            api_key: "{{ _k8s_api_key }}"
+            validate_certs: "{{ _k8s_validate_certs }}"
+          loop: [build, dev, prod, secured-build, preprod, secured-prod, devspaces, parasol-web, parasol-payments, ai-mta]
+          register: _e2e_namespaces
+
+        - name: Require each workshop namespace to be active
+          ansible.builtin.assert:
+            that:
+              - item.resources | length == 1
+              - item.resources[0].metadata.deletionTimestamp is not defined
+              - item.resources[0].status.phase == 'Active'
+            fail_msg: >-
+              {{ _tenant_user }}-{{ item.item }} is missing or terminating.
+              Run the full E2E suite on a ready tenant that is not being deprovisioned.
+          loop: "{{ _e2e_namespaces.results }}"
+          loop_control:
+            label: "{{ _tenant_user }}-{{ item.item }}"
+      always:
+        - name: Remove the preflight kubeconfig
+          ansible.builtin.file:
+            path: "{{ _qa_kubeconfig.path }}"
+            state: absent
+          when: _qa_kubeconfig.path is defined
+
     - name: Emit progress while the streamed Ansible process is running
       ansible.builtin.command:
         argv:
