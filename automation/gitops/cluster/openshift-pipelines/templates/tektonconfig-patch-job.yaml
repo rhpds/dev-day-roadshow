@@ -26,9 +26,6 @@ rules:
   - apiGroups: ["operator.tekton.dev"]
     resources: ["tektonconfigs"]
     verbs: ["get", "patch"]
-  - apiGroups: ["operator.tekton.dev"]
-    resources: ["tektoninstallersets"]
-    verbs: ["get", "list", "update"]
   - apiGroups: ["operator.openshift.io"]
     resources: ["consoles"]
     verbs: ["get", "patch"]
@@ -92,6 +89,8 @@ spec:
               # The Chains controller uses its projected SA token (audience:
               # trusted-artifact-signer) to obtain a short-lived signing cert
               # from Fulcio, and logs signatures to Rekor for transparency.
+              # Configure the projected token through the operator so it is
+              # not reverted on the next InstallerSet reconciliation.
               FULCIO_URL="http://fulcio-server.trusted-artifact-signer.svc"
               REKOR_URL="http://rekor-server.trusted-artifact-signer.svc"
 
@@ -107,63 +106,34 @@ spec:
                     "artifacts.pipelinerun.format": "in-toto",
                     "artifacts.pipelinerun.storage": "oci",
                     "artifacts.taskrun.format": "in-toto",
-                    "artifacts.taskrun.storage": "oci"
+                    "artifacts.taskrun.storage": "oci",
+                    "options": {
+                      "deployments": {
+                        "tekton-chains-controller": {
+                          "spec": {
+                            "template": {
+                              "spec": {
+                                "volumes": [{
+                                  "name": "oidc-info",
+                                  "projected": {
+                                    "defaultMode": 420,
+                                    "sources": [{"serviceAccountToken": {
+                                      "audience": "trusted-artifact-signer",
+                                      "expirationSeconds": 600,
+                                      "path": "oidc-token"
+                                    }}]
+                                  }
+                                }]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               }'
               echo "Chains keyless signing configured (TektonConfig CR)"
-
-              # Update the OIDC token audience and attestation format on the
-              # Chains InstallerSet. The operator creates ConfigMaps and
-              # Deployments from the InstallerSet — patching the CR alone
-              # does not propagate to the InstallerSet.
-              # The operator hardcodes "sigstore" but TAS Fulcio requires
-              # "trusted-artifact-signer" as the audience.
-              echo "Patching Chains InstallerSets..."
-
-              echo "Waiting for Chains InstallerSets to be created..."
-              until oc get tektoninstallersets --no-headers | grep "^chain-" | grep -v "config\|secret" | grep -q .; do
-                echo "  Chains InstallerSets not ready yet, waiting..."
-                sleep 10
-              done
-              echo "Chains InstallerSets available."
-
-              # Patch the Deployment InstallerSet: OIDC audience
-              CHAIN_IS=$(oc get tektoninstallersets --no-headers | grep "^chain-" | grep -v "config\|secret" | awk '{print $1}')
-              if [ -n "${CHAIN_IS}" ]; then
-                oc get tektoninstallerset ${CHAIN_IS} -o json | \
-                  python3 -c "
-              import json, sys
-              data = json.load(sys.stdin)
-              for m in data['spec']['manifests']:
-                  if m.get('kind') == 'Deployment':
-                      for v in m['spec']['template']['spec']['volumes']:
-                          if v.get('name') == 'oidc-info':
-                              v['projected']['sources'][0]['serviceAccountToken']['audience'] = 'trusted-artifact-signer'
-              json.dump(data, sys.stdout)
-              " | oc replace -f -
-                echo "Chains InstallerSet audience updated to trusted-artifact-signer"
-              fi
-
-              # Patch the Config InstallerSet: attestation format
-              CHAIN_CFG_IS=$(oc get tektoninstallersets --no-headers | grep "^chain-config" | awk '{print $1}')
-              if [ -n "${CHAIN_CFG_IS}" ]; then
-                oc get tektoninstallerset ${CHAIN_CFG_IS} -o json | \
-                  python3 -c "
-              import json, sys
-              data = json.load(sys.stdin)
-              for m in data['spec']['manifests']:
-                  if m.get('kind') == 'ConfigMap' and m['metadata'].get('name') == 'chains-config':
-                      m['data']['artifacts.pipelinerun.format'] = 'in-toto'
-                      m['data']['artifacts.pipelinerun.storage'] = 'oci'
-                      m['data']['artifacts.taskrun.format'] = 'in-toto'
-                      m['data']['artifacts.taskrun.storage'] = 'oci'
-              json.dump(data, sys.stdout)
-              " | oc replace -f -
-                echo "Chains InstallerSet attestation format updated to in-toto"
-              fi
-
-              echo "TektonConfig patched"
 
               # Enable pipelines console plugin
               PLUGIN_NAME="pipelines-console-plugin"
