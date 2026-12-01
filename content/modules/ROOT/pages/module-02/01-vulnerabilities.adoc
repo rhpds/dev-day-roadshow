@@ -140,19 +140,19 @@ image::m02-devspaces-trust-publishers.png[Trust Publishers and Install,link=self
 . Trust the Workspace
 +
 image::m02-devspaces-trust-workspace.png[Trust Workspace and Install,link=self,window=blank,width=400]
+====
 
-. Allow the workspace to run the gitsign helper (gitsign login)
+. Allow the workspace to run the **gitsign login** task when prompted.
 +
 image::m02-devspaces-gitsign-task.png[Allow gitsign login task to run,link=self,window=blank,width=400]
 +
-If you missed the task prompt, go to the **Burger Menu** at the top left, select **Terminal** -> **Run Task...**
+If you missed the prompt, open the **Burger Menu** at the top left and select **Terminal** -> **Run Task...**
 +
 image::m02-devspaces-run-task.png[Terminal menu with Run Task option,link=self,window=blank,width=400]
 +
-then run **gitsign login**
+Then select **gitsign login**.
 +
 image::m02-devspaces-gitsign-select.png[Select gitsign login task,link=self,window=blank,width=700]
-====
 
 . Wait for the Java environment to settle -- you will see progress indicators in the bottom status bar as extensions load. You can clean up your IDE by closing all the "Welcome" panels and the chat panel on the right. Notice the **Java: Ready** message at the bottom.
 +
