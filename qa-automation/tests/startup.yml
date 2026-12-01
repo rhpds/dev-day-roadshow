@@ -23,6 +23,13 @@
             revision: initial-manifests
             resources:
               - {kind: Deployment, name: parasol-insurance, status: SyncFailed, message: "{{ _startup_message }}"}
+    _startup_route:
+      {kind: Route, group: route.openshift.io, name: parasol-insurance, namespace: user-example-secured-prod, status: Unknown}
+    _startup_route_sync: "{{ _startup_route | combine({'status': 'Synced', 'message': 'Route is healthy'}) }}"
+    _startup_prod_with_route: >-
+      {{ _startup_prod | combine({'status': {'resources': [_startup_route] + _startup_prod.status.resources,
+         'operationState': {'syncResult': {'resources':
+         _startup_prod.status.operationState.syncResult.resources + [_startup_route_sync]}}}}, recursive=true) }}
   tasks:
     - name: Exercise bounded production startup exceptions and real failures
       ansible.builtin.include_tasks: startup-case.yml
@@ -35,6 +42,28 @@
           failures: 0
           prerequisites:
             - item: {kind: Deployment, name: parasol-insurance, namespace: user-example-secured-prod}
+              resources: []
+        - name: known-initial-gate-with-healthy-route-reported-unknown
+          prod: "{{ _startup_prod_with_route }}"
+          pending: true
+          failures: 0
+          prerequisites:
+            - item: {kind: Deployment, name: parasol-insurance, namespace: user-example-secured-prod}
+              resources: []
+        - name: unknown-route-without-current-successful-sync-still-fails
+          prod: "{{ _startup_prod | combine({'status': {'resources': _startup_prod.status.resources + [_startup_route]}}, recursive=true) }}"
+          failures: 1
+        - name: out-of-sync-route-still-fails
+          prod: >-
+            {{ _startup_prod_with_route | combine({'status': {'resources': _startup_prod.status.resources +
+               [_startup_route | combine({'status': 'OutOfSync'})]}}, recursive=true) }}
+          failures: 1
+        - name: missing-live-route-still-fails
+          prod: "{{ _startup_prod_with_route }}"
+          pending: true
+          failures: 1
+          prerequisites:
+            - item: {kind: Route, name: parasol-insurance, namespace: user-example-secured-prod}
               resources: []
         - name: preprod-degradation-still-fails
           pending: true
