@@ -143,10 +143,13 @@ inference workflow and does not add an artificial call.
 
 | Module | Model checked by default |
 |---|---|
-| 1 — coding assistant | `qwen3-235b` |
+| 1 — coding assistant | `qwen3-235b-a22b` |
 | 3 — Camel agent | `qwen3-14b` |
 | 4 — troubleshooting | Current `OLSConfig.spec.ols.defaultModel` |
-| 5 — MTA | `qwen3-235b` |
+| 5 — MTA | `qwen3-235b-a22b` |
+
+The runner accepts `litellm_api_endpoint` or `litellm_api_base_url` via extra
+vars or Showroom user data. Explicit values take precedence.
 
 Override the applicable `e2e_module<N>_litellm_model` only when the lab's model
 configuration changes. Every check uses **that tenant's virtual key** and an
@@ -181,6 +184,7 @@ ansible-playbook --syntax-check -i localhost, qa-automation/e2e.yml
 ansible-playbook -i localhost, qa-automation/tests/regression.yml
 ansible-playbook -i localhost, qa-automation/tests/startup.yml
 ansible-playbook -i localhost, qa-automation/tests/litellm.yml
+ansible-playbook -i localhost, qa-automation/tests/litellm-endpoint.yml
 ```
 
 The offline regression playbook invokes the same pipeline/admission assertion

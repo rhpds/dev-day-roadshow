@@ -24,7 +24,8 @@
     _load_iterations: "{{ load_iterations | default(3) }}"
     _ingress_domain: "{{ openshift_cluster_ingress_domain | default((lookup('file', '/user_data/user_data.yml') | from_yaml).openshift_cluster_ingress_domain) }}"
     _tenant_password: "{{ password | default((lookup('file', '/user_data/user_data.yml') | from_yaml).password) }}"
-    _litellm_endpoint: "{{ litellm_api_endpoint | default((lookup('file', '/user_data/user_data.yml') | from_yaml).litellm_api_endpoint) }}"
+    _m5_user_data: "{{ lookup('ansible.builtin.file', '/user_data/user_data.yml', errors='ignore') | default('{}', true) | from_yaml }}"
+    _litellm_endpoint: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/templates/litellm-endpoint.j2', template_vars={'litellm_user_data': _m5_user_data}) | trim }}"
     _litellm_key: "{{ litellm_virtual_key | default((lookup('file', '/user_data/user_data.yml') | from_yaml).litellm_virtual_key) }}"
     _gitlab_host: "gitlab-gitlab.{{ _ingress_domain }}"
     _gitlab_url: "https://gitlab-gitlab.{{ _ingress_domain }}"
@@ -79,7 +80,7 @@
       ansible.builtin.include_tasks: tasks/litellm-check.yml
       vars:
         litellm_check_module: Module 5
-        litellm_check_model: "{{ e2e_module5_litellm_model | default('qwen3-235b') }}"
+        litellm_check_model: "{{ e2e_module5_litellm_model | default('qwen3-235b-a22b') }}"
 
     # =================================================================
     # SECTIONS 4-6: DLS AI-assisted refactoring (LiteLLM load on MaaS)
@@ -97,7 +98,7 @@
           Content-Type: "application/json"
         body_format: json
         body:
-          model: "{{ e2e_module5_litellm_model | default('qwen3-235b') }}"
+          model: "{{ e2e_module5_litellm_model | default('qwen3-235b-a22b') }}"
           messages:
             - role: system
               content: "You are Red Hat Developer Lightspeed for MTA. Assist with Java EE to Quarkus migration."
@@ -127,7 +128,7 @@
           Content-Type: "application/json"
         body_format: json
         body:
-          model: "{{ e2e_module5_litellm_model | default('qwen3-235b') }}"
+          model: "{{ e2e_module5_litellm_model | default('qwen3-235b-a22b') }}"
           messages:
             - role: system
               content: "You are Red Hat Developer Lightspeed for MTA. Assist with Java EE to Quarkus migration."
@@ -148,7 +149,7 @@
       ansible.builtin.include_tasks: tasks/litellm-report-calls.yml
       vars:
         litellm_check_module: Module 5
-        litellm_check_model: "{{ e2e_module5_litellm_model | default('qwen3-235b') }}"
+        litellm_check_model: "{{ e2e_module5_litellm_model | default('qwen3-235b-a22b') }}"
         litellm_check_calls: "{{ (r_dls_calls.results | default([])) + (r_dls_load.results | default([])) }}"
 
     # =================================================================

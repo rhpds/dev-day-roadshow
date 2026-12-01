@@ -16,7 +16,7 @@
     _lc_api: "{{ ocp_api_url | default(openshift_api_url | default(_lc_user_data.openshift_api_url | default(''))) }}"
     _lc_password: "{{ password | default(_lc_user_data.password | default('')) }}"
     _lc_key: "{{ litellm_virtual_key | default(_lc_user_data.litellm_virtual_key | default('')) }}"
-    _lc_llm: "{{ (litellm_api_endpoint | default(_lc_user_data.litellm_api_endpoint | default(''))) | regex_replace('/$', '') }}"
+    _lc_llm: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/templates/litellm-endpoint.j2', template_vars={'litellm_user_data': _lc_user_data}) | trim }}"
     _lc_url: "{{ litellm_check_mcp_url | default('http://openshift-mcp-server.openshift-mcp.svc.cluster.local:8080/mcp') }}"
     _lc_run: "litellm-check-{{ lookup('ansible.builtin.password', '/dev/null', length=8, chars=['ascii_lowercase', 'digits']) }}"
     _lc_results: []
