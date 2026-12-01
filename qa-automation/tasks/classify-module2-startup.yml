@@ -22,6 +22,27 @@
       {{ _m2_startup_prod_app.status.conditions | default([])
          | rejectattr('type', 'equalto', 'SyncError') | list }}
 
+# Argo CD can summarize the Route as Unknown when its backing Deployment
+# was denied. Only allow that exact Route if this same sync recorded it healthy.
+- name: Identify secured production Deployment drift and Route status
+  ansible.builtin.set_fact:
+    _m2_startup_deployment_drift: "{{ _m2_startup_drift | selectattr('kind', 'equalto', 'Deployment') | list }}"
+    _m2_startup_unknown_route: >-
+      {{ _m2_startup_drift
+         | selectattr('kind', 'equalto', 'Route')
+         | selectattr('group', 'defined') | selectattr('group', 'equalto', 'route.openshift.io')
+         | selectattr('name', 'equalto', 'parasol-insurance')
+         | selectattr('namespace', 'defined') | selectattr('namespace', 'equalto', _tenant_user ~ '-secured-prod')
+         | selectattr('status', 'equalto', 'Unknown') | list }}
+    _m2_startup_healthy_route_sync: >-
+      {{ _m2_startup_prod_app.status.operationState.syncResult.resources | default([])
+         | selectattr('kind', 'equalto', 'Route')
+         | selectattr('group', 'defined') | selectattr('group', 'equalto', 'route.openshift.io')
+         | selectattr('name', 'equalto', 'parasol-insurance')
+         | selectattr('namespace', 'defined') | selectattr('namespace', 'equalto', _tenant_user ~ '-secured-prod')
+         | selectattr('status', 'defined') | selectattr('status', 'equalto', 'Synced')
+         | selectattr('message', 'defined') | selectattr('message', 'equalto', 'Route is healthy') | list }}
+
 - name: Recognize only the initial production digest-admission gate
   ansible.builtin.set_fact:
     _m2_prod_release_pending: true
@@ -35,13 +56,16 @@
     - _m2_startup_prod_app.status.operationState.syncResult.revision | default('') == _m2_startup_prod_app.status.sync.revision
     - _m2_startup_prod_app.status.conditions | default([]) | selectattr('type', 'equalto', 'SyncError') | list | length == 1
     - _m2_startup_sync_failures | length == 1
-    - _m2_startup_drift | length == 1
+    - _m2_startup_deployment_drift | length == 1
+    - >-
+      (_m2_startup_drift | length == 1) or
+      (_m2_startup_drift | length == 2 and _m2_startup_unknown_route | length == 1
+       and _m2_startup_healthy_route_sync | length == 1)
     - _m2_startup_other_conditions | length == 0
     - _m2_startup_sync_failures[0].kind == 'Deployment'
     - _m2_startup_sync_failures[0].name == 'parasol-insurance'
-    - _m2_startup_drift[0].kind == 'Deployment'
-    - _m2_startup_drift[0].name == 'parasol-insurance'
-    - _m2_startup_drift[0].namespace | default('') == _tenant_user ~ '-secured-prod'
+    - _m2_startup_deployment_drift[0].name == 'parasol-insurance'
+    - _m2_startup_deployment_drift[0].namespace | default('') == _tenant_user ~ '-secured-prod'
     - >-
       _m2_startup_sync_failures[0].message | default('') is match(
         '^admission webhook "policy[.]rhtas[.]com" denied the request: validation failed: invalid value: '
