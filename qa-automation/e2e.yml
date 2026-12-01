@@ -17,6 +17,60 @@
 #   ansible-playbook qa-automation/e2e-module-01.yml -e "..."
 # =============================================================================
 
+- name: "E2E — Start the Showroom stream keepalive"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Emit progress while the streamed Ansible process is running
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -c
+          - |
+            import os
+            from pathlib import Path
+            import select
+
+            # Showroom streams the controller's stdout. A separate process
+            # can emit progress even while Ansible is blocked in a task.
+            if not hasattr(os, "pidfd_open"):
+                raise SystemExit(0)
+            try:
+                controller = None
+                pid = os.getppid()
+                while pid > 1:
+                    proc = Path(f"/proc/{pid}")
+                    argv = (proc / "cmdline").read_bytes().split(b"\0")
+                    if any(os.path.basename(arg) == b"ansible-playbook" for arg in argv[:2]):
+                        controller = proc
+                    pid = int((proc / "stat").read_text().rsplit(")", 1)[1].split()[1])
+                if controller is None:
+                    raise SystemExit(0)
+                stdout = controller / "fd/1"
+                if not os.readlink(stdout).startswith("pipe:"):
+                    raise SystemExit(0)
+                pidfd = os.pidfd_open(int(controller.name))
+                if os.fork():
+                    raise SystemExit(0)
+                os.setsid()
+                with open(os.devnull, "r+b", buffering=0) as null:
+                    for fd in (0, 1, 2):
+                        os.dup2(null.fileno(), fd)
+                poll = select.poll()
+                poll.register(pidfd, select.POLLIN)
+                stream = os.open(stdout, os.O_WRONLY | os.O_NONBLOCK)
+                while not poll.poll(15_000):
+                    try:
+                        os.write(stream, b"[E2E keepalive] Run still in progress.\n")
+                    except BlockingIOError:
+                        pass
+            except OSError:
+                # Keepalive is best-effort; never gate E2E on /proc access.
+                pass
+      changed_when: false
+      when: e2e_stream_keepalive | default(true) | bool
+
 - name: "E2E — Module 1: The Developer Experience"
   ansible.builtin.import_playbook: e2e-module-01.yml
 
