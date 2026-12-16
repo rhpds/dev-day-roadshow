@@ -6,7 +6,7 @@ subscription:
   channel: rhacs-4.11
   installPlanApproval: Automatic
   name: rhacs-operator
-  source: redhat-operators
+  source: redhat-operators-snapshot
   sourceNamespace: openshift-marketplace
 
 argocd:
