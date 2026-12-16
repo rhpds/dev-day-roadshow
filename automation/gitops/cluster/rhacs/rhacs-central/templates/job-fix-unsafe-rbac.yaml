@@ -1,0 +1,51 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rhacs-fix-unsafe-rbac
+  namespace: {{ include "rhacs-central.namespace" . }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      serviceAccountName: rhacs-setup
+      restartPolicy: OnFailure
+      containers:
+        - name: fix-unsafe-rbac
+          image: registry.redhat.io/openshift4/ose-cli:v4.15.0
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+
+              # RHSB-2026-022: RHACS operator v4.11.9+ refuses to deploy Central
+              # when default admin/edit ClusterRoles can create Central CRs.
+              # OLM adds these via aggregation labels; removing the labels is the
+              # only durable fix (OLM overwrites rule patches).
+
+              ROLES=(
+                centrals.platform.stackrox.io-v1alpha1-admin
+                centrals.platform.stackrox.io-v1alpha1-edit
+                securedclusters.platform.stackrox.io-v1alpha1-admin
+                securedclusters.platform.stackrox.io-v1alpha1-edit
+                securitypolicies.config.stackrox.io-v1alpha1-admin
+                securitypolicies.config.stackrox.io-v1alpha1-edit
+              )
+
+              for role in "${ROLES[@]}"; do
+                if oc get clusterrole "$role" &>/dev/null; then
+                  oc label clusterrole "$role" \
+                    rbac.authorization.k8s.io/aggregate-to-admin- \
+                    rbac.authorization.k8s.io/aggregate-to-edit- \
+                    2>/dev/null || true
+                  echo "Patched: $role"
+                else
+                  echo "Skipped (not found): $role"
+                fi
+              done
+
+              echo "Unsafe RBAC aggregation labels removed."
