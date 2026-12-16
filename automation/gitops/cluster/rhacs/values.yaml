@@ -2,7 +2,7 @@ rhacs-operator:
   namespace: rhacs-operator
   subscription:
     channel: rhacs-4.11
-    source: redhat-operators
+    source: redhat-operators-snapshot
 
 rhacs-central:
   namespace: rhacs
