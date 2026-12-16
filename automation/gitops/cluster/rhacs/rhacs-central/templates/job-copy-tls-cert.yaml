@@ -88,6 +88,9 @@ rules:
   - apiGroups: ["operator.openshift.io"]
     resources: ["consoles"]
     verbs: ["get", "patch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    verbs: ["get", "list", "update", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
