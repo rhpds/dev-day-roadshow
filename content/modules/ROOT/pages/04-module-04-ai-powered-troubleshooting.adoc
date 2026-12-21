@@ -96,6 +96,8 @@ image::agentic-troubleshooting-mitigation-plan.png[Lightspeed investigation resu
 
 . Review the findings. Lightspeed should identify that a *NetworkPolicy* named `backend-network-policy` is blocking traffic from the frontend to the backend. The policy only allows ingress from pods with the label `tier: backend`, but the frontend pod has the label `tier: frontend`.
 
+NOTE: If Lightspeed misses the NetworkPolicy issue or suggests a different fix, ask it to check the network policies before applying any changes. Try asking _"Check the network policies in the {user}-parasol-web namespace. Is any policy blocking traffic from the frontend to the backend service? Don't make any changes yet."_
+
 === Step 3: Fix the issue
 
 Lightspeed identified the root cause -- a *NetworkPolicy* that was configured too restrictively, blocking the frontend from reaching the backend. Now ask Lightspeed to fix it:
